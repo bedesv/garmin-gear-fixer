@@ -1,6 +1,6 @@
 # Garmin Gear Fixer
 
-A small local app for reviewing walking activities and changing their Garmin gear. It uses the unofficial [garminconnect](https://pypi.org/project/garminconnect/) package. Requires Python 3.12 or newer and internet access.
+A small local app for reviewing activities and changing their Garmin gear. It uses the unofficial [garminconnect](https://pypi.org/project/garminconnect/) package. Requires Python 3.12 or newer and internet access.
 
 ## Run
 
@@ -50,17 +50,17 @@ https://connect.garmin.com/app/gear/detail/<gear-id>
 
 Copy the part after the final `/` into `DEFAULT_GEAR_ID` in `.env`. It is a UUID (universally unique identifier): a long identifier made of letters and numbers, usually separated by hyphens, that Garmin uses to identify that gear item. You can leave this setting empty and choose gear on the page instead.
 
-The location and radius can also be entered on the page. Open **Choose a location on the map** and click to set coordinates, or type them directly. Clear both coordinate fields to disable location filtering. Changing them takes effect when you load walks again. When no location is set, the proximity filter and activity status are hidden.
+The location and radius can also be entered on the page. Open **Choose a location on the map** and click to set coordinates, or type them directly. Clear both coordinate fields to disable location filtering. Changing them takes effect when you load activities again. When no location is set, the proximity filter and activity status are hidden.
 
 ## Review and change gear
 
-Select the original gear and an inclusive local-date range, then load walks. Check the activities to change, choose replacement gear, and apply it to all selected activities. Filters do not clear selections; the apply button includes selections hidden by filters. A confirmation shows the number of selected and hidden activities.
+Select the original gear, an activity type and an inclusive local-date range, then load activities. Walking is selected by default; you can also choose all activities or a Garmin activity category. Check the activities to change, choose replacement gear, and apply it to all selected activities. Filters do not clear selections; the apply button includes selections hidden by filters. A confirmation shows the number of selected and hidden activities.
 
 When a location is set, proximity means any point on the recorded track, including between consecutive recorded points within a track segment, comes within the chosen radius. Missing or unreadable GPS data is shown as Unknown. Maps use locally bundled Leaflet; map tiles are fetched from OpenStreetMap, which receives tile requests for displayed locations. The date range defaults to the current calendar year. Time filters use local activity time and support overnight ranges.
 
 The app checks current gear again, adds and verifies the replacement, then removes and verifies the selected original. Other gear is preserved. Individual failures are displayed; a partial change may require checking Garmin before retrying.
 
-The first load for a source and date range fetches each walk's gear and matching tracks, then saves a local cache in `.state/activities.json`. Later loads of the same source and exact date range reuse it, including after restart. Changing the location or radius recalculates proximity from cached routes. Use **Refresh from Garmin** to see new or externally edited activities, updated gear, or retry missing routes. The cache contains activity names, dates, times, and GPS tracks; delete `.state/activities.json` to clear it. Successful changes update the cache and failures invalidate it. Garmin gear is still checked again before every change.
+The first load for a source, activity type and date range fetches each activity's gear and matching tracks, then saves a local cache in `.state/activities.json`. Later loads of the same source, activity type and exact date range reuse it, including after restart. Changing the location or radius recalculates proximity from cached routes. Use **Refresh from Garmin** to see new or externally edited activities, updated gear, or retry missing routes. The cache contains activity names, dates, times, and GPS tracks; delete `.state/activities.json` to clear it. Successful changes update the cache and failures invalidate it. Garmin gear is still checked again before every change.
 
 ## Development
 

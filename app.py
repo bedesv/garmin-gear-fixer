@@ -149,14 +149,31 @@ def cache_read():
         return {}
 
 
-def cache_key(source, start, end):
+ACTIVITY_TYPES = {
+    'all': 'All activities',
+    'walking': 'Walking',
+    'running': 'Running',
+    'cycling': 'Cycling',
+    'hiking': 'Hiking',
+    'swimming': 'Swimming',
+    'multi_sport': 'Multisport',
+    'fitness_equipment': 'Fitness equipment',
+    'other': 'Other',
+}
+
+
+def cache_key(source, start, end, activity_type='walking'):
     # Never share data across Garmin accounts. If identity is unavailable,
     # skip the cache instead of risking reuse for another user.
     identity = getattr(api, 'display_name', None)
     if not identity:
         return None
     account = hashlib.sha256(identity.encode()).hexdigest()
-    return json.dumps([account, source, start, end])
+    # Keep the original walking key to reuse caches created by older versions.
+    parts = [account, source, start, end]
+    if activity_type != 'walking':
+        parts.append(activity_type)
+    return json.dumps(parts)
 
 
 def cache_write(data):
@@ -182,7 +199,10 @@ def cache_after_changes(source, outcomes):
     account = hashlib.sha256(identity.encode()).hexdigest()
     for key in list(data):
         try:
-            owner, cached_source, _, _ = json.loads(key)
+            parts = json.loads(key)
+            if not isinstance(parts, list) or len(parts) not in (4, 5):
+                raise ValueError('Invalid cache key')
+            owner, cached_source = parts[:2]
             if owner != account:
                 continue
             if had_failure or cached_source != source:
@@ -200,9 +220,9 @@ def apply_location(activities, target, radius):
         item['near'] = None if distance is None else distance <= radius
 
 
-def load_worker(source, start, end, refresh=False, target=None, radius=50):
+def load_worker(source, start, end, refresh=False, target=None, radius=50, activity_type='walking'):
     try:
-        key = cache_key(source, start, end)
+        key = cache_key(source, start, end, activity_type)
         cached = cache_read().get(key) if key and not refresh else None
         if isinstance(cached, dict) and isinstance(cached.get('activities'), list):
             results = cached['activities']
@@ -210,7 +230,7 @@ def load_worker(source, start, end, refresh=False, target=None, radius=50):
                 # Older caches contain the route and time but not the date.
                 # Fetch the activity list once and keep the saved routes.
                 job['message'] = 'Updating cached activity dates…'
-                summaries = api.get_activities_by_date(start, end, activitytype='walking')
+                summaries = api.get_activities_by_date(start, end, activitytype=None if activity_type == 'all' else activity_type)
                 dates = {str(a['activityId']): a.get('startTimeLocal', '')[:10] for a in summaries}
                 for item in results:
                     item['date'] = dates.get(str(item['id']), '')
@@ -223,7 +243,7 @@ def load_worker(source, start, end, refresh=False, target=None, radius=50):
             apply_location(results, target, radius)
             job.update(activities=results, message=f"Loaded {len(results)} matching activities from local cache (saved {cached.get('saved', 'unknown time')}).", error=None)
             return
-        activities=api.get_activities_by_date(start,end,activitytype='walking')
+        activities=api.get_activities_by_date(start,end,activitytype=None if activity_type == 'all' else activity_type)
         results=[]
         for i,a in enumerate(activities):
             job['message']=f'Checking activity {i+1} of {len(activities)}'
@@ -231,7 +251,7 @@ def load_worker(source, start, end, refresh=False, target=None, radius=50):
             if source not in gear_ids(api.get_activity_gear_v2(aid)): continue
             stamp=a.get('startTimeLocal','')
             if not start <= stamp[:10] <= end: continue
-            item={'id':aid,'name':a.get('activityName') or 'Untitled walk','date':stamp[:10], 'time':stamp[11:16], 'route':[], 'near':None, 'route_error':None}
+            item={'id':aid,'name':a.get('activityName') or 'Untitled activity','date':stamp[:10], 'time':stamp[11:16], 'route':[], 'near':None, 'route_error':None}
             try:
                 item['route']=route_from_gpx(api.download_activity(str(aid), api.ActivityDownloadFormat.GPX))
             except Exception as e:
@@ -265,12 +285,15 @@ def guard():
 @app.get('/')
 def index():
     today=date.today()
-    return render_template('index.html', gear=gear, token=nonce, default_gear=SETTINGS['gear'], settings=SETTINGS, start=f'{today.year}-01-01', end=f'{today.year}-12-31')
+    return render_template('index.html', gear=gear, token=nonce, default_gear=SETTINGS['gear'], settings=SETTINGS, activity_types=ACTIVITY_TYPES, start=f'{today.year}-01-01', end=f'{today.year}-12-31')
 
 @app.post('/load')
 def load():
     data=request.get_json()
     source=data.get('source','')
+    activity_type=data.get('activity_type', 'walking')
+    if not isinstance(activity_type, str) or activity_type not in ACTIVITY_TYPES:
+        return jsonify(error='Choose a valid activity type.'),400
     try:
         start=date.fromisoformat(data.get('start','')).isoformat(); end=date.fromisoformat(data.get('end','')).isoformat()
         if start > end or source not in {g['id'] for g in gear}: raise ValueError()
@@ -291,8 +314,8 @@ def load():
         return jsonify(error='Enter both valid coordinates and a positive distance in metres, or leave both coordinates blank.'),400
     if not operation_lock.acquire(blocking=False): return jsonify(error='Another operation is in progress.'),409
     load_finished.clear()
-    job.update(running=True,message='Loading walks from Garmin…',activities=[],error=None,source=source,review_id=uuid.uuid4().hex, location_enabled=target is not None, radius=radius)
-    threading.Thread(target=load_worker,args=(source,start,end,bool(data.get('refresh')),target,radius),daemon=True).start()
+    job.update(running=True,message='Loading activities from Garmin…',activities=[],error=None,source=source,review_id=uuid.uuid4().hex, location_enabled=target is not None, radius=radius)
+    threading.Thread(target=load_worker,args=(source,start,end,bool(data.get('refresh')),target,radius,activity_type),daemon=True).start()
     return jsonify(ok=True)
 
 @app.get('/status')

@@ -59,8 +59,8 @@ async function loadActivities(refresh = false) {
   if (selected().length && !confirm('Loading another selection will discard checked activities. Continue?')) return;
   try {
     $('load').disabled = true; $('refresh').disabled = true;
-    await post('/load', {source: $('source').value, start: $('start').value, end: $('end').value, latitude: $('latitude').value, longitude: $('longitude').value, radius: $('radius').value, refresh});
-    render([]); $('status').textContent = 'Loading walks from Garmin or local cache…';
+    await post('/load', {source: $('source').value, start: $('start').value, end: $('end').value, activity_type: $('activityType').value, latitude: $('latitude').value, longitude: $('longitude').value, radius: $('radius').value, refresh});
+    render([]); $('status').textContent = 'Loading activities from Garmin or local cache…';
     const poll = async () => {
       try {
         const s = await (await fetch('/status?wait=1')).json();

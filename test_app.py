@@ -111,6 +111,34 @@ class Tests(unittest.TestCase):
                 app.load_worker(SOURCE, '2026-01-01', '2026-12-31', target=None)
                 self.assertIsNone(app.job['activities'][0]['near'])
 
+    def test_activity_types_use_separate_caches(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(app, 'TOKEN_DIR', Path(tmp)), patch.object(app, 'CACHE_FILE', Path(tmp) / 'activities.json'):
+            app.api.display_name = 'test-user'
+            with patch.object(app.api, 'get_activities_by_date', wraps=app.api.get_activities_by_date) as fetch:
+                for kind in ('walking', 'running', 'all', 'walking', 'running', 'all'):
+                    app.operation_lock.acquire()
+                    app.load_worker(SOURCE, '2026-01-01', '2026-12-31', activity_type=kind)
+                    self.assertIsNone(app.job['error'])
+                self.assertEqual(fetch.call_count, 3)
+                self.assertEqual([call.kwargs['activitytype'] for call in fetch.call_args_list], ['walking', 'running', None])
+            self.assertEqual(len(app.cache_read()), 3)
+            app.cache_after_changes(SOURCE, [{'id': 1, 'ok': True}])
+            self.assertTrue(all(entry['activities'] == [] for entry in app.cache_read().values()))
+
+    def test_load_endpoint_passes_selected_activity_type(self):
+        with patch.object(app.api, 'get_activities_by_date', wraps=app.api.get_activities_by_date) as fetch:
+            result = self.c.post('/load', json={'source': SOURCE, 'start': '2026-01-01', 'end': '2026-12-31', 'activity_type': 'cycling'}, headers=self.headers)
+            self.assertEqual(result.status_code, 200)
+            self.assertTrue(app.load_finished.wait(2))
+            self.assertIsNone(app.job['error'])
+            fetch.assert_called_once_with('2026-01-01', '2026-12-31', activitytype='cycling')
+            self.assertEqual(len(app.job['activities']), 1)
+
+    def test_invalid_activity_type_rejected(self):
+        result = self.c.post('/load', json={'source': SOURCE, 'start': '2026-01-01', 'end': '2026-12-31', 'activity_type': 'invalid'}, headers=self.headers)
+        self.assertEqual(result.status_code, 400)
+        self.assertIn('activity type', result.json['error'])
+
     def test_optional_env_settings(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(app, 'ROOT', Path(tmp)), patch.dict(os.environ, {}, clear=True):
             self.assertEqual(app.load_settings(), {'gear':'', 'latitude':'', 'longitude':'', 'radius':'50'})
