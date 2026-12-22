@@ -1,6 +1,6 @@
 # Garmin Gear Fixer
 
-A small local app for reviewing activities and changing their Garmin gear. It uses the unofficial [garminconnect](https://pypi.org/project/garminconnect/) package. Requires Python 3.12 or newer and internet access.
+A small local app for reviewing Garmin activities by type and changing their gear. It uses the unofficial [garminconnect](https://pypi.org/project/garminconnect/) package. Requires Python 3.12 or newer and internet access.
 
 ## Run
 
@@ -54,7 +54,9 @@ The location and radius can also be entered on the page. Open **Choose a locatio
 
 ## Review and change gear
 
-Select the original gear, an activity type and an inclusive local-date range, then load activities. Walking is selected by default; you can also choose all activities or a Garmin activity category. Check the activities to change, choose replacement gear, and apply it to all selected activities. Filters do not clear selections; the apply button includes selections hidden by filters. A confirmation shows the number of selected and hidden activities.
+Select the original gear, an activity type and an inclusive local-date range, then click **Load activities**. The **Activity type** selector defaults to Walking and also offers Running, Cycling, Hiking, Swimming, Multisport, Fitness equipment, Other and All activities. Select All activities to search without an activity-type filter.
+
+Check the activities to change, choose replacement gear, and apply it to all selected activities. Filters do not clear selections; the apply button includes selections hidden by filters. A confirmation shows the number of selected and hidden activities.
 
 When a location is set, proximity means any point on the recorded track, including between consecutive recorded points within a track segment, comes within the chosen radius. Missing or unreadable GPS data is shown as Unknown. Maps use locally bundled Leaflet; map tiles are fetched from OpenStreetMap, which receives tile requests for displayed locations. The date range defaults to the current calendar year. Time filters use local activity time and support overnight ranges.
 
